@@ -1,4 +1,4 @@
-# 🩻 MEDVISION AI — Unified Multimodal AI Radiologist
+# MEDVISION AI — Unified Multimodal AI Radiologist
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
@@ -38,34 +38,26 @@
 
 ## 🏛️ System Architecture
 
-```mermaid
-flowchart TD
-    UI["⚛️ React 19 + Vite + Three.js frontend<br/>Home → Select modality → Upload → Results"] -->|"POST /predict/{modality}"| API
-
-    subgraph API["⚡ FastAPI backend (port 8000)"]
-        direction TB
-        V["Validation<br/>(type · size · integrity)"] --> X["X-Ray service"]
-        V --> C["CT service"]
-        V --> M["MRI service"]
-        R["PDF report · AI assistant · Health / Models"]
-    end
-
-    X --> XR{"X-ray router<br/>EfficientNet-B0 · 224px"}
-    XR -->|CHEST| PE["Pneumonia ensemble<br/>V2-S + B3 + B7"]
-    XR -->|MUSCULOSKELETAL| MU["MURA specialist<br/>EfficientNet-B3"]
-
-    C --> CR{"CT anatomy router<br/>EfficientNet-B0 · 256px"}
-    CR -->|CHEST_CT| CC["Chest CT expert<br/>Normal / Pneumonia / COVID-19"]
-    CR -->|BRAIN_CT| CB["Brain CT expert<br/>SE-ResNeXt-101 · 6 hemorrhage labels"]
-    CR -->|uncertain| CU["Manual review flag"]
-
-    M --> T{"Stage 1: Brain tumor screener<br/>custom 5-layer CNN"}
-    T -->|Tumor detected| TB["Stage 2 bypassed"]
-    T -->|No tumor| D["Stage 2: Dementia staging<br/>EfficientNetV2-S · 4 classes"]
-
-    PE & MU --> G1["Grad-CAM"]
-    CC & CB --> G2["Multi-layer CAM"]
-    TB & D --> G3["Multi-layer fused CAM"]
+```
+                                  FastAPI Unified Backend (Port 8000)
+                                                    │
+                 ┌──────────────────────────────────┼──────────────────────────────────┐
+                 ▼                                  ▼                                  ▼
+           X-Ray Service                      CT Service                         MRI Service
+         (xray_service.py)                 (ct_service.py)                    (mri_service.py)
+                 │                                  │                                  │
+           X-Ray Router                     CT Anatomy Router                Brain Tumor Screener
+         (EfficientNet-B0)                  (EfficientNet-B0)                    (5-Layer CNN)
+          ┌──────┴──────┐                    ┌──────┴──────┐                    ┌──────┴──────┐
+          ▼             ▼                    ▼             ▼                    ▼             ▼
+        CHEST         MURA                 CHEST         BRAIN                TUMOR        NO TUMOR
+      Pneumonia     Abnormal             COVID-19     Hemorrhage             Detected         │
+      Ensemble    (EffNet-B3)           (EffNet-B0)  (ResNeXt-101)              │             ▼
+     (V2S+B3+B7)        │                    │             │                 Bypassed      Reflex
+          │             │                    │             │                              Dementia
+          └──────┬──────┘                    └──────┬──────┘                            (EffNetV2-S)
+                 ▼                                  ▼                                         │
+          Grad-CAM Heatmap                    Multi-Layer CAM                           Multi-Layer CAM
 ```
 
 **How a request flows**
@@ -77,32 +69,6 @@ flowchart TD
 5. The UI renders results and can request `POST /report/pdf` or ask the assistant about the scan.
 
 ---
-
-## 🧠 Model Registry
-
-| # | Model | Architecture | Input | Task / Classes | Location |
-|---|---|---|---|---|---|
-| 1 | **X-ray router** | EfficientNet-B0 (2-logit softmax) | 224×224 | `CHEST` vs `MUSCULOSKELETAL` (confidence threshold **0.80**) | `router/` |
-| 2 | **Pneumonia ensemble** | EfficientNet-V2-S + B3 + B7, weighted + consensus vote | 384 / 300 / 600 px | `NORMAL` vs `PNEUMONIA` | `Pneumonia_Detection/` |
-| 3 | **MURA specialist** | EfficientNet-B3 | 300×300 | Musculoskeletal `NORMAL` vs `ABNORMAL` | `Foreign_Object_Detection/` |
-| 4 | **CT anatomy router** | EfficientNet-B0 | 256×256 | `CHEST_CT` vs `BRAIN_CT` (+ uncertain band) | `CT_Router/models/router/` |
-| 5 | **Chest CT expert** | EfficientNet-B0 | 256×256 | `Normal`, `Pneumonia`, `COVID-19` | `CT_Router/models/chest/` |
-| 6 | **Brain CT expert** | SE-ResNeXt-101 (32×4d), RSNA 2019 winning architecture | 256×256 | Multi-label: `any`, `epidural`, `intraparenchymal`, `intraventricular`, `subarachnoid`, `subdural` | `CT_Router/models/brain/` |
-| 7 | **Brain tumor screener** | Custom 5-layer CNN (240×240 input) | 240×240 | Tumor `Yes` / `No` | `MRI_Router/brain-_tumor_detection/` |
-| 8 | **Dementia staging** | EfficientNetV2-S + temperature calibration + MC-dropout uncertainty | 224×224 | `Non Demented`, `Very mild`, `Mild`, `Moderate` Dementia | `MRI_Router/dementia_mri_project/` |
-
-**Pneumonia ensemble detail** (`Pneumonia_Detection/ensemble_pneumonia_pipeline.py`)
-
-| Member | Resolution | Weight | Decision threshold |
-|---|---|---|---|
-| EfficientNet-V2-S | 384×384 | 0.40 | 0.655 |
-| EfficientNet-B3 | 300×300 | 0.35 | 0.750 |
-| EfficientNet-B7 | 600×600 | 0.25 | 0.950 |
-
-Each member is thresholded on its own, the probabilities are combined by normalized weights, and a **consensus ratio** (e.g. `3/3`) is reported alongside the prediction.
-
----
-
 
 ## 🗂️ Repository Structure
 
@@ -183,7 +149,7 @@ cp backend/.env.example backend/.env   # optional; edit as needed (see Configura
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Interactive API docs: <http://127.0.0.1:8000/docs> (Swagger) · <http://127.0.0.1:8000/redoc>
+Interactive API docs: <http://127.0.0.1:8000/docs>
 
 > Run uvicorn from the **repository root**: the services add the root to `sys.path` to import `pipeline.py`, `CT_Router`, and `MRI_Router`.
 > Models load lazily on the first request to each modality, so the first call is slower.
@@ -222,65 +188,6 @@ Other scripts: `npm run build` (production bundle) · `npm run preview` · `npm 
 5. **AI assistant**: a floating chat widget that explains the current result in everyday language.
 
 The last analysis is kept in `sessionStorage`, so a page refresh doesn't lose your result.
-
----
-
-## 🔌 REST API
-
-All inference routes are available at both a short path and an `/api/...` alias.
-
-### System
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/health` · `/api/health` | Status, active compute device, version, available modalities |
-| `GET` | `/modalities` · `/api/modalities` | Supported modalities, tasks and file extensions |
-| `GET` | `/models` · `/api/models` | Static model metadata (see [Known Limitations](#-known-limitations)) |
-
-### Inference
-
-| Method | Endpoint | Form fields | Behaviour |
-|---|---|---|---|
-| `POST` | `/predict/xray` · `/api/xray/predict` | `file`, optional `subtype` = `chest` \| `musculoskeletal` | Router → Pneumonia ensemble **or** MURA |
-| `POST` | `/predict/ct` · `/api/ct/predict` | `file`, optional `subtype` = `default` \| `brain_bleed` | CT router → COVID-19 chest **or** brain hemorrhage |
-| `POST` | `/predict/mri` · `/api/mri/predict` | `file`, optional `subtype` = `default` \| `dementia` | Tumor screener → reflex dementia staging |
-| `POST` | `/predict/{modality}` | `file`, optional `subtype` | Unified entry point used by the frontend |
-
-```bash
-curl -X POST http://127.0.0.1:8000/predict/xray \
-  -F "file=@Pneumonia_Detection/Chest-X-ray-radiograph-with-Pneumonia.png"
-```
-
-### Reports & assistant
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/report/pdf` · `/api/report/pdf` | JSON prediction payload → downloadable A4 PDF (`MEDVISION_AI_Report_<id>.pdf`) |
-| `POST` | `/assistant/chat` · `/api/assistant/chat` | Question + optional scan context → plain-language answer (Gemini or built-in engine) |
-
-### Response envelope
-
-```json
-{
-  "request_id": "c138d6b8-2a1e-4509-9fc7-789a4cd8d4f6",
-  "modality": "xray",
-  "routed_to": "chest",
-  "prediction": "PNEUMONIA",
-  "probabilities": { "NORMAL": 0.0438, "PNEUMONIA": 0.9562 },
-  "confidence": 0.9562,
-  "threshold": 0.50,
-  "model_name": "Chest Multi-Model Ensemble (...)",
-  "framework": "PyTorch 2.x",
-  "metrics": { "Consensus Ratio": "3/3", "Ensemble Weighting": "V2-S (0.40) + B3 (0.35) + B7 (0.25)" },
-  "gradcam_png_base64": "data:image/png;base64,...",
-  "original_png_base64": "data:image/png;base64,...",
-  "disclaimer": "Research and educational use only...",
-  "warnings": [],
-  "status": "success"
-}
-```
-
-Errors (unsupported modality, bad extension, empty/oversized/corrupt file, inference failure) are returned through structured exception handlers with clear messages.
 
 ---
 
@@ -386,45 +293,6 @@ python backend/tests/run_tests.py --smoke
 Coverage includes health / capability endpoints, upload validation (bad extension, empty file, corrupted image, unsupported modality), mocked X-ray / CT / MRI adapters, PDF generation (with and without Grad-CAM) and the assistant. Sample generated reports are stored in `backend/tests/generated_reports/`.
 
 `pytest` also works, since the tests are plain functions.
-
----
-
-## 📚 Datasets
-
-| Task | Dataset |
-|---|---|
-| Pneumonia + X-ray router (chest) | [Chest X-Ray Images (Pneumonia)](https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia) |
-| MURA + X-ray router (musculoskeletal) | [Stanford MURA v1.1](https://stanfordmlgroup.github.io/competitions/mura/) |
-| Chest CT (COVID-19 / pneumonia) | [COVIDx CT](https://www.kaggle.com/datasets/hgunraj/covidxct) |
-| CT router (brain) | [CQ500 head CT](https://www.kaggle.com/datasets/crawford/qureai-headct) |
-| Brain hemorrhage | [RSNA 2019 Intracranial Hemorrhage Detection](https://www.kaggle.com/c/rsna-intracranial-hemorrhage-detection) |
-| Brain tumor | [Brain MRI Images for Brain Tumor Detection](https://www.kaggle.com/navoneel/brain-mri-images-for-brain-tumor-detection) |
-| Dementia | [Preprocessed Alzheimer's Disease MRI](https://www.kaggle.com/datasets/prasukjain07/preprocessed-alzheimers-disease-mri-dataset) |
-
-Please respect each dataset's license and terms of use.
-
----
-
-## ⚠️ Known Limitations
-
-- **Research prototype.** Not clinically validated, not a medical device. Models were trained on public datasets and may not generalize to other scanners, populations or protocols.
-- **2D slices only.** CT and MRI are analysed one slice at a time, not as full volumes or studies.
-- **Grad-CAM ≠ segmentation.** Heatmaps show model attribution, not lesion boundaries.
-- **`/models` metadata is static.** The figures served by `GET /models` are hard-coded in `backend/app/api/routes/modalities.py` and are not always identical to the evaluation files in the repo. Use the [Verified Performance](#-verified-performance) table as the reference.
-- **Development CORS.** `backend/app/core/config.py` always appends a wildcard origin for local development; tighten this before any deployment.
-- **Large weights.** Several checkpoints (up to ~190 MB) live in Git LFS; clones without `git lfs pull` will not run inference.
-- **Heavy first request.** Models are loaded lazily, so the first call to each modality takes longer.
-
----
-
-## 🗺️ Roadmap
-
-- [ ] Vision-language model for free-text findings
-- [ ] Retrieval-augmented "Ask MEDVISION" with a curated medical knowledge base
-- [ ] Full 3D volume (multi-slice) CT / MRI inference
-- [ ] Containerization (Docker Compose) and CI for tests
-- [ ] Committed evaluation reports for the brain-CT and dementia models
-- [ ] Prediction history and user sessions
 
 ---
 
