@@ -1,4 +1,4 @@
-# MEDVISION AI — Unified Multimodal AI Radiologist
+# MEDVISION AI - Unified Multimodal AI Radiologist
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
@@ -169,9 +169,6 @@ Open <http://localhost:5173>. The frontend reads the API address from `frontend/
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8000
 ```
-
-Other scripts: `npm run build` (production bundle) · `npm run preview` · `npm run lint` (oxlint).
-
 ---
 
 ## 🖥️ Using the Web App
@@ -265,7 +262,7 @@ python train.py --epochs 25 --batch-size 32
 |---|---|---|
 | `HOST` / `PORT` | `127.0.0.1` / `8000` | Server bind address |
 | `DEVICE` | auto (`cuda` if available, else `cpu`) | Force `cpu` or `cuda` |
-| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000` | Comma-separated allowed origins |
+| `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Comma-separated allowed origins |
 | `MAX_UPLOAD_SIZE_MB` | `50` | Upload size cap |
 | `GEMINI_API_KEY` | *(empty)* | Optional. Enables Gemini-powered assistant replies |
 | `GEMINI_MODEL` | `gemini-1.5-flash` | Gemini model used by the assistant |
@@ -275,8 +272,6 @@ python train.py --epochs 25 --batch-size 32
 | Variable | Default | Description |
 |---|---|---|
 | `VITE_API_BASE_URL` | `http://127.0.0.1:8000` | Backend base URL |
-
-> Never commit a real `GEMINI_API_KEY`. Keep it in your local `.env`.
 
 ---
 
@@ -290,11 +285,6 @@ python backend/tests/run_tests.py
 python backend/tests/run_tests.py --smoke
 ```
 
-Coverage includes health / capability endpoints, upload validation (bad extension, empty file, corrupted image, unsupported modality), mocked X-ray / CT / MRI adapters, PDF generation (with and without Grad-CAM) and the assistant. Sample generated reports are stored in `backend/tests/generated_reports/`.
-
-`pytest` also works, since the tests are plain functions.
-
----
 
 ## 📜 Disclaimer
 
